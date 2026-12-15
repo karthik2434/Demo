@@ -1,0 +1,892 @@
+<title>Support AI walkthrough</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="An illustrated walkthrough of two planned customer-support AI systems: a RAG knowledge assistant (document loading, chunking, embeddings, vector search, screenshot reading, quote and order checks, follow-up suggestions) and an order status chatbot that detects fallouts and suggests fixes with reasoning. Interactive CSS-only diagrams, a stepper and a chunk-overlap toggle. Also called a RAG explainer or chatbot process guide.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/*
+  LAYOUT CONCEPT: one reading column (max ~1040px). Each topic is a section with
+  (1) a plain-language explanation on the left, (2) a figure on the right that
+  shows the same idea as a picture. Figures sit on a raised surface so the eye
+  finds them first. On phones everything stacks to one column.
+
+  TAGS: every detail carries one of two tags so readers can tell facts from ideas.
+    "Defined"  = taken from the brief for the two implementations.
+    "Proposed" = a sensible detail added to fill a gap; confirm before building.
+*/
+:root {
+  /* colour tokens: light theme */
+  --bg: #F3F6FA;
+  --surface: #FFFFFF;
+  --surface-2: #E8EEF5;
+  --fg: #14202E;
+  --muted: #4E5F75;
+  --line: #CFDAE6;
+  --navy: #12304F;          /* hero band, user chat bubbles */
+  --on-navy: #FFFFFF;
+  --accent: #0B7A85;        /* teal: main brand colour */
+  --on-accent: #FFFFFF;
+  --accent-soft: #D7EEF0;
+  --amber: #F2A33A;         /* highlights: overlap, cut-off, "proposed" */
+  --amber-ink: #7D4A00;
+  --amber-soft: #FCEBCF;
+  --coral: #C03C50;         /* problems: fallout, missing field */
+  --coral-soft: #F8DDE2;
+  --green: #2F7D4F;         /* healthy: pass, same, defined */
+  --green-soft: #DBEFE3;
+  /* type tokens */
+  --ff-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --ff-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --ff-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --radius: 14px;
+  --radius-sm: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0D1520; --surface: #152233; --surface-2: #1D2F45; --fg: #E6EDF5; --muted: #9DAFC4; --line: #2B3F57;
+    --navy: #274F7C; --on-navy: #FFFFFF;
+    --accent: #4CC3CE; --on-accent: #06262B; --accent-soft: #12383E;
+    --amber: #F2A33A; --amber-ink: #F5B65E; --amber-soft: #3A2C12;
+    --coral: #F07C8D; --coral-soft: #401B24;
+    --green: #6CC48F; --green-soft: #163828;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0D1520; --surface: #152233; --surface-2: #1D2F45; --fg: #E6EDF5; --muted: #9DAFC4; --line: #2B3F57;
+  --navy: #274F7C; --on-navy: #FFFFFF;
+  --accent: #4CC3CE; --on-accent: #06262B; --accent-soft: #12383E;
+  --amber: #F2A33A; --amber-ink: #F5B65E; --amber-soft: #3A2C12;
+  --coral: #F07C8D; --coral-soft: #401B24;
+  --green: #6CC48F; --green-soft: #163828;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--ff-body);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+h1, h2, h3 { font-family: var(--ff-display); line-height: 1.2; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+/* shared gutter: side padding clears phone system bars */
+.wrap {
+  max-width: 1040px; margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- Hero ---------- */
+.hero {
+  background: var(--navy); color: var(--on-navy);
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + 2.5rem);
+  padding-bottom: 2rem;
+}
+.hero .wrap { display: grid; gap: 1rem; }
+.eyebrow { font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; opacity: .85; }
+.hero h1 { font-size: clamp(2rem, 5vw, 3.1rem); max-width: 18ch; }
+.hero p.lede { max-width: 62ch; font-size: 1.0625rem; opacity: .92; }
+.hero nav ul { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.hero nav a {
+  display: inline-block; padding: .4rem .85rem; border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / .45); color: var(--on-navy); text-decoration: none; font-size: .9rem;
+}
+.hero nav a:hover { background: rgb(255 255 255 / .14); }
+
+/* ---------- Page sections ---------- */
+main { display: grid; gap: 3.5rem; padding-block: 2.5rem 4rem; }
+.section-head { display: grid; gap: .5rem; margin-bottom: 1.5rem; }
+.section-head h2 { font-size: clamp(1.5rem, 3.4vw, 2.1rem); }
+.section-head p { color: var(--muted); max-width: 70ch; }
+.band-label {
+  font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: var(--accent);
+}
+.topic {
+  display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr);
+  padding-block: 2rem; border-top: 1px solid var(--line);
+}
+@media (min-width: 900px) { .topic { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 2.5rem; align-items: start; } }
+.topic > * { min-width: 0; }
+.topic h3 { font-size: 1.35rem; margin-bottom: .75rem; }
+.text { display: grid; gap: .85rem; }
+.text ul { margin: 0; padding-left: 1.15rem; display: grid; gap: .4rem; }
+.text strong { font-weight: 600; }
+.concept { font-size: .9rem; color: var(--muted); border-top: 1px dashed var(--line); padding-top: .75rem; }
+.concept b { color: var(--fg); font-weight: 600; }
+
+/* "Defined" and "Proposed" tags */
+.tag {
+  display: inline-block; font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  padding: .12rem .5rem; border-radius: 999px; vertical-align: middle; white-space: nowrap;
+}
+.tag.defined { background: var(--green-soft); color: var(--green); }
+.tag.proposed { background: var(--amber-soft); color: var(--amber-ink); }
+
+/* figure panels */
+figure.visual {
+  margin: 0; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 1.25rem; display: grid; gap: 1rem; min-width: 0;
+}
+figure.visual figcaption { font-size: .85rem; color: var(--muted); }
+.scroll-x { overflow-x: auto; max-width: 100%; }
+.sr { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.mono { font-family: var(--ff-mono); font-size: .85em; }
+
+/* ---------- Gap list ---------- */
+.gap-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.gap-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; display: grid; gap: .75rem; align-content: start; }
+.gap-card h3 { font-size: 1.15rem; }
+.gap-card ul { margin: 0; padding-left: 1.15rem; display: grid; gap: .35rem; }
+.legend { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; margin-top: 1rem; font-size: .9rem; color: var(--muted); }
+
+/* =====================================================================
+   VISUAL 1: Knowledge-base stepper (Load, Chunk, Embed, Store)
+   Why: the brief names four steps but never says what goes in and out of each.
+   A CSS-only tab strip (hidden radio buttons + labels) lets the reader open one
+   step at a time and see its input, its output and its pitfalls without a wall of text.
+   ===================================================================== */
+.stepper { display: grid; gap: 1rem; position: relative; }
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.tabs label {
+  text-align: center; padding: .55rem .25rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: .9rem; cursor: pointer;
+  border: 1px solid transparent;
+}
+.tabs label span { display: block; font-size: .72rem; font-weight: 500; opacity: .8; }
+.panel { display: none; gap: .9rem; }
+#st1:checked ~ .tabs label[for="st1"], #st2:checked ~ .tabs label[for="st2"],
+#st3:checked ~ .tabs label[for="st3"], #st4:checked ~ .tabs label[for="st4"] {
+  background: var(--accent); color: var(--on-accent);
+}
+#st1:focus-visible ~ .tabs label[for="st1"], #st2:focus-visible ~ .tabs label[for="st2"],
+#st3:focus-visible ~ .tabs label[for="st3"], #st4:focus-visible ~ .tabs label[for="st4"] { outline: 3px solid var(--amber); outline-offset: 2px; }
+#st1:checked ~ .panels .p1, #st2:checked ~ .panels .p2, #st3:checked ~ .panels .p3, #st4:checked ~ .panels .p4 { display: grid; }
+.io { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; }
+.io .box { background: var(--surface-2); border-radius: var(--radius-sm); padding: .65rem .75rem; font-size: .9rem; }
+.io .box b { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: .2rem; }
+.io .arrow { align-self: center; font-size: 1.4rem; color: var(--accent); }
+.pitfalls { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; font-size: .9rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { font-size: .8rem; padding: .15rem .6rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.chip.warn { background: var(--amber-soft); color: var(--amber-ink); }
+.chip.bad { background: var(--coral-soft); color: var(--coral); }
+.chip.good { background: var(--green-soft); color: var(--green); }
+
+/* VISUAL 2: chunk overlap toggle
+   Why: "chunking" is the hardest step to picture. The switch shows the same text
+   split with and without overlap, so the reader sees WHY overlap keeps meaning together. */
+.chunk-demo { display: grid; gap: .75rem; }
+.switch {
+  display: inline-flex; align-items: center; gap: .6rem; cursor: pointer; font-size: .9rem; font-weight: 600; width: fit-content;
+}
+.switch .pill { width: 2.6rem; height: 1.45rem; border-radius: 999px; background: var(--line); position: relative; }
+.switch .pill::after { content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--surface); transition: transform .15s; }
+#ov:checked ~ .switch .pill { background: var(--accent); }
+#ov:checked ~ .switch .pill::after { transform: translateX(1.15rem); }
+#ov:focus-visible ~ .switch { outline: 3px solid var(--amber); outline-offset: 3px; border-radius: 6px; }
+.src { font-size: .95rem; line-height: 1.8; }
+.seg { padding: .1rem .2rem; border-radius: 4px; }
+.seg.a { background: var(--accent-soft); }
+.seg.b { background: var(--amber-soft); }
+.seg.c { background: var(--green-soft); }
+.chunks { display: grid; gap: .6rem; }
+.chunk { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .6rem .75rem; font-size: .92rem; }
+.chunk h4 { margin: 0 0 .25rem; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.note-on, .note-off { font-size: .88rem; padding: .6rem .75rem; border-radius: var(--radius-sm); }
+.note-on { background: var(--green-soft); color: var(--fg); }
+.note-off { background: var(--coral-soft); color: var(--fg); display: none; }
+#ov:not(:checked) ~ .chunks .ov-part { display: none; }
+#ov:not(:checked) ~ .note-on { display: none; }
+#ov:not(:checked) ~ .note-off { display: block; }
+.size-scale { display: grid; gap: .3rem; font-size: .8rem; color: var(--muted); }
+.size-scale .bar { height: .6rem; border-radius: 999px; background: linear-gradient(90deg, var(--coral), var(--green) 45%, var(--green) 55%, var(--coral)); }
+.size-scale .ends { display: flex; justify-content: space-between; gap: 1rem; }
+
+/* VISUAL 3: embedding "fingerprints"
+   Why: an embedding is a list of numbers. Drawing each list as a row of bars makes
+   "similar meaning gives a similar pattern" visible with no maths. */
+.finger { display: grid; gap: .6rem; }
+.finger .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: center; }
+.finger .bars { display: flex; align-items: flex-end; gap: 3px; height: 2.4rem; }
+.finger .bars i { display: block; width: 7px; height: var(--h); background: var(--accent); border-radius: 2px 2px 0 0; }
+.finger .row.other .bars i { background: var(--amber); }
+.finger .phrase { font-size: .92rem; }
+
+/* VISUAL 4: vector-store record
+   Why: shows that each stored item keeps four things, and that the original text
+   and source travel with the numbers so answers can point back to the document. */
+.record { border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.record dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); }
+.record dt, .record dd { margin: 0; padding: .5rem .75rem; border-top: 1px solid var(--line); font-size: .88rem; overflow-wrap: anywhere; }
+.record dt { background: var(--surface-2); font-weight: 600; }
+.record dt:first-of-type, .record dt:first-of-type + dd { border-top: 0; }
+
+/* VISUAL 5: ranked search results
+   Why: similarity search is a ranking. Bars show closeness, the dashed line shows
+   the "top-k" cut-off, so the reader sees which passages reach the model. */
+.ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.ranking li {
+  display: grid; gap: .35rem .75rem; grid-template-columns: minmax(0, 1fr) 6.5rem 2.6rem; align-items: center;
+  padding: .55rem .7rem; border-radius: var(--radius-sm); border: 1px solid var(--line); font-size: .9rem;
+}
+.ranking li.in { background: var(--accent-soft); border-color: transparent; }
+.ranking li.out { opacity: .7; }
+.ranking li.best { background: var(--green-soft); border-color: transparent; }
+.ranking li.cut { border-style: dashed; border-color: var(--amber); }
+.meter { height: .55rem; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.meter i { display: block; height: 100%; width: var(--s); background: var(--accent); }
+.ranking li.out .meter i { background: var(--muted); }
+.ranking li.best .meter i { background: var(--green); }
+.ranking .score { font-family: var(--ff-mono); font-size: .8rem; text-align: right; }
+.ranking .why { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .35rem; }
+.cutline { font-size: .78rem; color: var(--amber-ink); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; display: flex; align-items: center; gap: .6rem; }
+.cutline::before, .cutline::after { content: ""; flex: 1; border-top: 2px dashed var(--amber); }
+
+/* VISUAL 6: prompt assembly
+   Why: shows that the model never "remembers" documents. It receives three pieces
+   stacked together every time. */
+.stack { display: grid; gap: .4rem; }
+.stack div { padding: .55rem .75rem; border-radius: var(--radius-sm); font-size: .9rem; }
+.stack .s1 { background: var(--surface-2); }
+.stack .s2 { background: var(--accent-soft); }
+.stack .s3 { background: var(--amber-soft); }
+.stack b { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.down { text-align: center; color: var(--accent); font-size: 1.3rem; line-height: 1; }
+
+/* VISUAL 7: annotated screenshot
+   Why: users paste images. A mock error dialog with numbered markers shows exactly
+   which parts of a screenshot the system reads, and the list beside it says what each part is used for. */
+.shot-wrap { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 560px) { .shot-wrap { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
+.shot { border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-2); font-size: .85rem; }
+.shot .bar { background: var(--navy); color: var(--on-navy); padding: .4rem .7rem; display: flex; justify-content: space-between; gap: .5rem; }
+.shot .body { padding: .8rem; display: grid; gap: .6rem; }
+.shot .err { background: var(--coral-soft); border-radius: 6px; padding: .55rem .65rem; display: grid; gap: .25rem; }
+.shot .fake-btn { width: fit-content; padding: .2rem .8rem; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
+.mk {
+  display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%;
+  background: var(--amber); color: #1B1300; font-size: .75rem; font-weight: 700; margin-right: .3rem; flex: none;
+}
+.reads { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; font-size: .9rem; }
+.reads li { display: flex; align-items: flex-start; gap: .4rem; }
+.mini-flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .82rem; }
+.mini-flow span.step { padding: .25rem .6rem; border-radius: 999px; background: var(--surface-2); }
+.mini-flow span.sep { color: var(--accent); }
+
+/* VISUAL 8: quote / order decision lanes
+   Why: the brief has a branch (verify, or just answer). Two lanes make the fork
+   obvious and show that verifying uses live data while the fix comes from documents. */
+.decision { text-align: center; background: var(--amber-soft); border-radius: var(--radius-sm); padding: .7rem; font-weight: 600; }
+.lanes { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.lane { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .8rem; display: grid; gap: .5rem; align-content: start; }
+.lane h4 { margin: 0; font-size: .95rem; font-family: var(--ff-display); }
+.lane ol { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; font-size: .9rem; }
+.src-tag { font-size: .72rem; font-weight: 600; padding: .05rem .45rem; border-radius: 4px; background: var(--surface-2); color: var(--muted); }
+.check-report { border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.check-report div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; padding: .5rem .75rem; font-size: .9rem; border-top: 1px solid var(--line); align-items: center; }
+.check-report div:first-child { border-top: 0; background: var(--surface-2); font-weight: 600; }
+
+/* VISUAL 9: annotated chat reply
+   Why: "show suggestions after the reply" is easier to judge when you can see where
+   each part of the reply sits. Numbered markers tie the bubble to the explanation list. */
+.chat { display: grid; gap: .6rem; background: var(--surface-2); border-radius: var(--radius-sm); padding: .9rem; }
+.bubble { border-radius: 12px; padding: .65rem .85rem; font-size: .92rem; max-width: 92%; display: grid; gap: .45rem; }
+.bubble.user { background: var(--navy); color: var(--on-navy); justify-self: end; }
+.bubble.bot { background: var(--surface); border: 1px solid var(--line); }
+.bubble .row { display: flex; align-items: flex-start; gap: .1rem; }
+.suggest { display: flex; flex-wrap: wrap; gap: .4rem; }
+.suggest span { border: 1.5px solid var(--accent); color: var(--accent); border-radius: 999px; padding: .2rem .7rem; font-size: .85rem; font-weight: 600; }
+.mock-label { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+/* VISUAL 10: order lifecycle timeline (Implementation 2)
+   Why: the chatbot does six things in a fixed order. A vertical timeline lists them
+   and tags which data source each step touches (order system or resolution documents). */
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.timeline li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .8rem; padding-bottom: 1.1rem; position: relative; }
+.timeline li::before { content: ""; position: absolute; left: calc(1rem - 1px); top: 2rem; bottom: 0; border-left: 2px solid var(--line); }
+.timeline li:last-child::before { display: none; }
+.timeline .dot { width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 700; font-size: .85rem; }
+.timeline h4 { margin: 0 0 .15rem; font-family: var(--ff-display); font-size: 1rem; }
+.timeline p { font-size: .9rem; color: var(--muted); }
+.timeline .chips { margin-top: .35rem; }
+
+/* VISUAL 11: order progress track
+   Why: a "fallout" is hard to define in words. Showing an order moving along stages
+   and stopping at one makes "failed or stuck" concrete. Stage names are examples. */
+.track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.track li { padding: .6rem .4rem; border-radius: var(--radius-sm); text-align: center; font-size: .82rem; font-weight: 600; display: grid; gap: .15rem; }
+.track li small { font-weight: 500; opacity: .85; }
+.track .done { background: var(--green-soft); color: var(--green); }
+.track .stuck { background: var(--coral-soft); color: var(--coral); }
+.track .wait { background: var(--surface-2); color: var(--muted); }
+
+/* VISUAL 12: evidence table
+   Why: "reasoning" means showing which details of this order line up with the past
+   case. A comparison table with Same / Different chips lets a reader check the logic. */
+table.match { border-collapse: collapse; width: 100%; min-width: 440px; font-size: .88rem; }
+table.match th, table.match td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.match th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- Glossary and open questions ---------- */
+.glossary { display: grid; gap: .5rem; }
+.glossary details { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .7rem .9rem; }
+.glossary summary { cursor: pointer; font-weight: 600; }
+.glossary details p { margin-top: .5rem; color: var(--muted); font-size: .95rem; }
+.q-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .9rem 1rem; display: grid; gap: .3rem; align-content: start; }
+.q b { font-family: var(--ff-display); }
+.q span { font-size: .9rem; color: var(--muted); }
+footer { padding-block: 0 3rem; color: var(--muted); font-size: .85rem; }
+
+@media (prefers-reduced-motion: reduce) { .switch .pill::after { transition: none; } }
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Implementation guide</p>
+    <h1>RAG assistant and order chatbot, explained</h1>
+    <p class="lede">The first deck gave the outline. This page fills in what each step takes in, what it produces and where it can go wrong, with a picture for every idea.</p>
+    <nav aria-label="Page sections">
+      <ul>
+        <li><a href="#gaps">What was missing</a></li>
+        <li><a href="#impl1">Implementation 1</a></li>
+        <li><a href="#impl2">Implementation 2</a></li>
+        <li><a href="#glossary">Plain-language glossary</a></li>
+        <li><a href="#open">Questions to settle</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= GAPS ================= -->
+  <section id="gaps" aria-labelledby="gaps-h">
+    <div class="section-head">
+      <p class="band-label">Starting point</p>
+      <h2 id="gaps-h">What the first explanation left out</h2>
+      <p>Each item below was named in the brief but not explained. The sections after this page answer them one by one.</p>
+    </div>
+    <div class="gap-grid">
+      <div class="gap-card">
+        <h3>Implementation 1: RAG knowledge assistant</h3>
+        <ul>
+          <li><a href="#prep">What goes into and comes out of</a> loading, chunking, embedding and storing</li>
+          <li><a href="#search">How a question turns into an answer</a>, including what the model receives</li>
+          <li><a href="#image">What "reading" a pasted screenshot means</a> in practice</li>
+          <li><a href="#verify">Where quote and order checks get their data</a>, and how that differs from document search</li>
+          <li><a href="#followups">How follow-up suggestions are chosen</a></li>
+        </ul>
+      </div>
+      <div class="gap-card">
+        <h3>Implementation 2: order status chatbot</h3>
+        <ul>
+          <li><a href="#lifecycle">The full sequence</a> from question to reply</li>
+          <li><a href="#fallout">What counts as a fallout</a> and how it is spotted</li>
+          <li><a href="#similar">How "similar cases" are found and ranked</a></li>
+          <li><a href="#reasoning">What the "reasoning" is</a> and how the user sees it</li>
+          <li><a href="#reply">What the final reply contains</a>, and what happens when nothing matches</li>
+        </ul>
+      </div>
+    </div>
+    <p class="legend">
+      <span><span class="tag defined">Defined</span> comes straight from the brief</span>
+      <span><span class="tag proposed">Proposed</span> a detail added to fill a gap; confirm before building</span>
+    </p>
+  </section>
+
+  <!-- ================= IMPLEMENTATION 1 ================= -->
+  <section id="impl1" aria-labelledby="impl1-h">
+    <div class="section-head">
+      <p class="band-label">Implementation 1</p>
+      <h2 id="impl1-h">RAG knowledge assistant</h2>
+      <p>RAG stands for Retrieval-Augmented Generation. The assistant first looks up the most relevant passages in your own documents, then writes an answer from them, much like an open-book exam.</p>
+    </div>
+
+    <!-- ---- Topic 1.1: preparing the knowledge base ---- -->
+    <article class="topic" id="prep">
+      <div class="text">
+        <h3>1. Preparing the knowledge base</h3>
+        <p><span class="tag defined">Defined</span> Documents are loaded, split into chunks, turned into embeddings and saved in a vector store. This happens before anyone asks a question, and again whenever documents change.</p>
+        <p>Open each tab on the right to see what a step receives, what it hands on and what to watch for. The two ideas people find hardest, chunk overlap and embeddings, each have a small demo.</p>
+        <ul>
+          <li><strong>Load:</strong> pull the text out of each file and keep track of where it came from.</li>
+          <li><strong>Chunk:</strong> cut long text into passages small enough to search precisely.</li>
+          <li><strong>Embed:</strong> turn each passage into a list of numbers that represents its meaning.</li>
+          <li><strong>Store:</strong> save the numbers, the text and the source together.</li>
+        </ul>
+        <p class="concept"><b>Visual concept:</b> a four-tab stepper so the reader meets one step at a time, plus an on/off switch that shows the same text split with and without overlap.</p>
+      </div>
+
+      <figure class="visual">
+        <div class="stepper">
+          <input type="radio" name="step" id="st1" class="sr" checked>
+          <input type="radio" name="step" id="st2" class="sr">
+          <input type="radio" name="step" id="st3" class="sr">
+          <input type="radio" name="step" id="st4" class="sr">
+          <div class="tabs" role="presentation">
+            <label for="st1"><span>Step 1</span>Load</label>
+            <label for="st2"><span>Step 2</span>Chunk</label>
+            <label for="st3"><span>Step 3</span>Embed</label>
+            <label for="st4"><span>Step 4</span>Store</label>
+          </div>
+
+          <div class="panels">
+            <!-- LOAD -->
+            <div class="panel p1">
+              <div class="io">
+                <div class="box"><b>In</b>Guides, FAQs, resolution documents</div>
+                <div class="arrow" aria-hidden="true">&rarr;</div>
+                <div class="box"><b>Out</b>Clean text plus its source details</div>
+              </div>
+              <p class="mock-label">Details to keep with the text <span class="tag proposed">Proposed</span></p>
+              <div class="chips">
+                <span class="chip">Document name</span><span class="chip">Section heading</span><span class="chip">Last updated date</span><span class="chip">Document type</span>
+              </div>
+              <ul class="pitfalls">
+                <li>Strip repeated page headers, footers and page numbers so they do not pollute the text.</li>
+                <li>Decide how tables and images inside documents are handled; plain text extraction can lose them.</li>
+                <li>Keeping the source details is what later lets the bot say where an answer came from.</li>
+              </ul>
+            </div>
+
+            <!-- CHUNK -->
+            <div class="panel p2">
+              <div class="io">
+                <div class="box"><b>In</b>One long document</div>
+                <div class="arrow" aria-hidden="true">&rarr;</div>
+                <div class="box"><b>Out</b>Many short, overlapping passages</div>
+              </div>
+              <div class="chunk-demo">
+                <input type="checkbox" id="ov" class="sr" checked>
+                <label for="ov" class="switch"><span class="pill" aria-hidden="true"></span>Overlap between chunks</label>
+                <p class="mock-label">Sample resolution text (illustrative)</p>
+                <p class="src"><span class="seg a">Orders fail validation when the billing address is empty.</span> <span class="seg b">To fix this, open the order and add the address.</span> <span class="seg c">Then resubmit it so processing can continue.</span></p>
+                <div class="chunks">
+                  <div class="chunk"><h4>Chunk 1</h4><span class="seg a">Orders fail validation when the billing address is empty.</span> <span class="seg b">To fix this, open the order and add the address.</span></div>
+                  <div class="chunk"><h4>Chunk 2</h4><span class="seg b ov-part">To fix this, open the order and add the address.</span> <span class="seg c">Then resubmit it so processing can continue.</span></div>
+                </div>
+                <p class="note-on"><strong>Overlap on:</strong> chunk 2 repeats the fix, so "resubmit it" still makes sense when this chunk is found on its own.</p>
+                <p class="note-off"><strong>Overlap off:</strong> chunk 2 says only "resubmit it". It no longer says what "it" is or why, so a search that finds this chunk gives a weak answer.</p>
+              </div>
+              <div class="size-scale">
+                <div class="bar" aria-hidden="true"></div>
+                <div class="ends"><span>Too small: loses context</span><span>Too large: blurs the topic</span></div>
+                <span>The right size is found by testing on your own documents. <span class="tag proposed">Proposed</span></span>
+              </div>
+            </div>
+
+            <!-- EMBED -->
+            <div class="panel p3">
+              <div class="io">
+                <div class="box"><b>In</b>One chunk of text</div>
+                <div class="arrow" aria-hidden="true">&rarr;</div>
+                <div class="box"><b>Out</b>A list of numbers (a vector)</div>
+              </div>
+              <p class="mock-label">Meaning as a pattern (illustrative, 10 numbers shown)</p>
+              <div class="finger">
+                <div class="row"><span class="phrase">"Order stuck at validation"</span>
+                  <span class="bars" aria-hidden="true"><i style="--h:85%"></i><i style="--h:55%"></i><i style="--h:90%"></i><i style="--h:30%"></i><i style="--h:70%"></i><i style="--h:20%"></i><i style="--h:60%"></i><i style="--h:92%"></i><i style="--h:40%"></i><i style="--h:72%"></i></span></div>
+                <div class="row"><span class="phrase">"Order failed the validation step"</span>
+                  <span class="bars" aria-hidden="true"><i style="--h:82%"></i><i style="--h:52%"></i><i style="--h:86%"></i><i style="--h:32%"></i><i style="--h:68%"></i><i style="--h:26%"></i><i style="--h:62%"></i><i style="--h:90%"></i><i style="--h:42%"></i><i style="--h:65%"></i></span></div>
+                <div class="row other"><span class="phrase">"Change my billing plan"</span>
+                  <span class="bars" aria-hidden="true"><i style="--h:22%"></i><i style="--h:92%"></i><i style="--h:30%"></i><i style="--h:84%"></i><i style="--h:12%"></i><i style="--h:75%"></i><i style="--h:90%"></i><i style="--h:20%"></i><i style="--h:80%"></i><i style="--h:30%"></i></span></div>
+              </div>
+              <ul class="pitfalls">
+                <li>The first two phrases mean nearly the same thing, so their patterns match. The third differs.</li>
+                <li>Real embeddings use hundreds or thousands of numbers. People never read them; the system only compares them.</li>
+                <li>Documents and questions must be embedded with the same embedding model, or the comparison is meaningless.</li>
+              </ul>
+            </div>
+
+            <!-- STORE -->
+            <div class="panel p4">
+              <div class="io">
+                <div class="box"><b>In</b>Vector, text and source</div>
+                <div class="arrow" aria-hidden="true">&rarr;</div>
+                <div class="box"><b>Out</b>A searchable vector store</div>
+              </div>
+              <p class="mock-label">One stored record (illustrative values)</p>
+              <div class="record">
+                <dl>
+                  <dt>ID</dt><dd class="mono">chunk-0482</dd>
+                  <dt>Vector</dt><dd class="mono">[0.12, -0.48, 0.31, 0.07, &hellip;]</dd>
+                  <dt>Text</dt><dd>To fix this, open the order and add the address. Then resubmit&hellip;</dd>
+                  <dt>Source</dt><dd>Order fallout guide, section "Validation errors", updated Nov 2026</dd>
+                </dl>
+              </div>
+              <ul class="pitfalls">
+                <li>The text is stored next to the numbers because the numbers cannot be turned back into words.</li>
+                <li>When a document changes, re-run it through the steps and remove its old chunks so outdated advice is not returned. <span class="tag proposed">Proposed</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <figcaption>Tabs and the switch use hidden form controls, so the figure works with no scripting.</figcaption>
+      </figure>
+    </article>
+
+    <!-- ---- Topic 1.2: answering a question ---- -->
+    <article class="topic" id="search">
+      <div class="text">
+        <h3>2. Turning a question into an answer</h3>
+        <p><span class="tag defined">Defined</span> The question is compared with the stored passages and the closest matches are found by similarity search.</p>
+        <p>What the brief leaves out is what happens next. The question goes through the same embedding step, every stored passage gets a closeness score, and only the top few passages are used. A setting called <strong>top-k</strong> decides how many. Those passages, the question and a short set of instructions are given to the language model, which writes the reply from them.</p>
+        <ul>
+          <li><strong>Why only a few passages?</strong> The model can read a limited amount at once, and extra loosely related text lowers answer quality.</li>
+          <li><strong>Where do sources come from?</strong> The passages carry their source details, so the reply can name the document it used.</li>
+          <li><strong>If nothing matches well:</strong> the bot should say it could not find a reliable answer instead of guessing, and offer another route such as a person. <span class="tag proposed">Proposed</span></li>
+        </ul>
+        <p class="concept"><b>Visual concept:</b> a ranked list with closeness bars and a dashed cut-off line, above a three-layer stack showing exactly what the model receives.</p>
+      </div>
+
+      <figure class="visual">
+        <p class="mock-label">Question: "Why did my order fail validation?" (illustrative scores)</p>
+        <ol class="ranking">
+          <li class="in"><span>Validation errors: missing billing address</span><span class="meter"><i style="--s:93%"></i></span><span class="score">0.93</span></li>
+          <li class="in"><span>Resubmitting an order after a fix</span><span class="meter"><i style="--s:86%"></i></span><span class="score">0.86</span></li>
+          <li class="in"><span>Required fields checklist</span><span class="meter"><i style="--s:79%"></i></span><span class="score">0.79</span></li>
+        </ol>
+        <p class="cutline">Top-k cut-off: k = 3</p>
+        <ol class="ranking" start="4">
+          <li class="out"><span>Changing a billing plan</span><span class="meter"><i style="--s:41%"></i></span><span class="score">0.41</span></li>
+          <li class="out"><span>Refund policy overview</span><span class="meter"><i style="--s:22%"></i></span><span class="score">0.22</span></li>
+        </ol>
+        <div class="down" aria-hidden="true">&darr;</div>
+        <p class="mock-label">What the language model receives each time</p>
+        <div class="stack">
+          <div class="s1"><b>Instructions</b>Answer using only the passages below. Name your source.</div>
+          <div class="s2"><b>Retrieved passages</b>The top 3 chunks above, with their source details.</div>
+          <div class="s3"><b>User question</b>Why did my order fail validation?</div>
+        </div>
+        <figcaption>Highlighted rows reach the model. Faded rows are scored but left out. Scores and k are examples.</figcaption>
+      </figure>
+    </article>
+
+    <!-- ---- Topic 1.3: images ---- -->
+    <article class="topic" id="image">
+      <div class="text">
+        <h3>3. Reading a pasted screenshot</h3>
+        <p><span class="tag defined">Defined</span> Users can paste an image. The model reads it to identify the error or information shown, and the bot gives a solution.</p>
+        <p>In practice, an image-capable model pulls out the useful clues: the error message, any code, and which screen it came from. Those clues become the search question for the same document search described above, so a screenshot ends up as just another question.</p>
+        <ul>
+          <li><strong>Clear screenshot:</strong> the bot states what it read, then gives the fix.</li>
+          <li><strong>Unclear or cropped:</strong> the bot says what it could not read and asks for a clearer image or the error text. <span class="tag proposed">Proposed</span></li>
+          <li><strong>Private details:</strong> screenshots can show customer names or numbers, so decide whether to mask them before storing. <span class="tag proposed">Proposed</span></li>
+        </ul>
+        <p class="concept"><b>Visual concept:</b> a mock error dialog with numbered markers on the exact lines the system reads, linked to a list that says what each line is used for.</p>
+      </div>
+
+      <figure class="visual">
+        <div class="shot-wrap">
+          <div class="shot" role="img" aria-label="Mock error dialog with three numbered parts: the screen name, the error message and an error code">
+            <div class="bar"><span><span class="mk">1</span>New order</span><span aria-hidden="true">&times;</span></div>
+            <div class="body">
+              <div class="err">
+                <span><span class="mk">2</span><strong>Submission failed</strong></span>
+                <span>Validation error: billing address is required.</span>
+                <span class="mono"><span class="mk">3</span>Code VAL-204</span>
+              </div>
+              <span class="fake-btn">Retry</span>
+            </div>
+          </div>
+          <ol class="reads">
+            <li><span class="mk">1</span><span><strong>Screen name</strong> shows where the user was in the process.</span></li>
+            <li><span class="mk">2</span><span><strong>Error message</strong> is the main search phrase.</span></li>
+            <li><span class="mk">3</span><span><strong>Error code</strong> helps find an exact match in the documents.</span></li>
+          </ol>
+        </div>
+        <div class="mini-flow" aria-label="Screenshot flow">
+          <span class="step">Image pasted</span><span class="sep" aria-hidden="true">&rarr;</span>
+          <span class="step">Clues read</span><span class="sep" aria-hidden="true">&rarr;</span>
+          <span class="step">Search documents</span><span class="sep" aria-hidden="true">&rarr;</span>
+          <span class="step">Fix and follow-ups</span>
+        </div>
+        <figcaption>The dialog is a made-up example. Real accuracy depends on the model chosen and should be tested on real screenshots.</figcaption>
+      </figure>
+    </article>
+
+    <!-- ---- Topic 1.4: quote / order checks ---- -->
+    <article class="topic" id="verify">
+      <div class="text">
+        <h3>4. Quote and current-order questions</h3>
+        <p><span class="tag defined">Defined</span> If the user asks about quote details or a current order and wants it verified, the system checks it and diagnoses any issue. If not, it answers the question.</p>
+        <p>The key detail the brief leaves out: <strong>verification reads live quote or order data from the business system, not the documents.</strong> The documents come in afterward to explain what a problem means and how to fix it. That means the assistant needs permission to look up quotes and orders, and the user must be allowed to see the record they ask about.</p>
+        <ul>
+          <li><strong>Verify path:</strong> look up the record, run checks, and if something is wrong, search the documents for the cause and fix.</li>
+          <li><strong>Answer path:</strong> use the retrieved details and documents to reply directly.</li>
+          <li><strong>Example checks</strong> (to confirm with your team): required fields filled, status not stuck, line items consistent. <span class="tag proposed">Proposed</span></li>
+        </ul>
+        <p class="concept"><b>Visual concept:</b> a decision banner above two lanes, each step tagged with its data source, and a sample check report with pass and fail chips.</p>
+      </div>
+
+      <figure class="visual">
+        <p class="decision">Did the user ask to verify or find an issue?</p>
+        <div class="lanes">
+          <div class="lane">
+            <h4>Yes: verify and diagnose</h4>
+            <ol>
+              <li>Look up the quote or order <span class="src-tag">Business system</span></li>
+              <li>Run the checks <span class="src-tag">Business system</span></li>
+              <li>If a check fails, find the cause and fix <span class="src-tag">Documents</span></li>
+              <li>Reply with findings and next steps</li>
+            </ol>
+          </div>
+          <div class="lane">
+            <h4>No: answer the question</h4>
+            <ol>
+              <li>Look up details if the question needs them <span class="src-tag">Business system</span></li>
+              <li>Search for relevant passages <span class="src-tag">Documents</span></li>
+              <li>Reply, with sources</li>
+            </ol>
+          </div>
+        </div>
+        <p class="mock-label">Sample check report (illustrative)</p>
+        <div class="check-report">
+          <div><span>Check</span><span>Result</span></div>
+          <div><span>Billing address present</span><span class="chip bad">Missing</span></div>
+          <div><span>Order status</span><span class="chip warn">Pending</span></div>
+          <div><span>Line items match quote</span><span class="chip good">OK</span></div>
+        </div>
+        <figcaption>Tags on each step show which source it reads: live records or the knowledge base.</figcaption>
+      </figure>
+    </article>
+
+    <!-- ---- Topic 1.5: follow-ups ---- -->
+    <article class="topic" id="followups">
+      <div class="text">
+        <h3>5. Follow-up questions and suggestions</h3>
+        <p><span class="tag defined">Defined</span> After the bot replies, it shows questions or suggestions to guide the user.</p>
+        <p>The suggestions are written from what has just happened: the answer given, the passages used and, for order questions, what the check found. They should lead to a sensible next step instead of a generic menu.</p>
+        <ul>
+          <li><strong>Few and short:</strong> two or three, each readable at a glance. <span class="tag proposed">Proposed</span></li>
+          <li><strong>Order of usefulness:</strong> the next action first (for example "How do I resubmit?"), then related checks. <span class="tag proposed">Proposed</span></li>
+          <li><strong>Tap to ask:</strong> selecting one sends it as the next question. <span class="tag proposed">Proposed</span></li>
+        </ul>
+        <p class="concept"><b>Visual concept:</b> a chat mock-up with numbered markers on each part of the reply, matching the list in the text.</p>
+      </div>
+
+      <figure class="visual">
+        <div class="chat" role="img" aria-label="Mock chat: the user asks about validation errors and the bot replies with an answer, a source and suggested follow-up questions">
+          <div class="bubble user">Why did my order fail validation?</div>
+          <div class="bubble bot">
+            <div class="row"><span class="mk">1</span><span>The billing address is empty. Add it on the order and resubmit.</span></div>
+            <div class="row"><span class="mk">2</span><span class="mono">Source: Order fallout guide, Validation errors</span></div>
+            <div class="row"><span class="mk">3</span><span class="suggest"><span>How do I resubmit?</span><span>Check my current order</span><span>Other validation errors</span></span></div>
+          </div>
+        </div>
+        <ol class="reads">
+          <li><span class="mk">1</span><span><strong>The answer</strong>, written from the retrieved passages.</span></li>
+          <li><span class="mk">2</span><span><strong>The source</strong>, so the user can trust and verify it.</span></li>
+          <li><span class="mk">3</span><span><strong>Suggested next questions</strong>, each one a likely next step.</span></li>
+        </ol>
+        <figcaption>Wording is an example, not final copy.</figcaption>
+      </figure>
+    </article>
+  </section>
+
+  <!-- ================= IMPLEMENTATION 2 ================= -->
+  <section id="impl2" aria-labelledby="impl2-h">
+    <div class="section-head">
+      <p class="band-label">Implementation 2</p>
+      <h2 id="impl2-h">Order status chatbot</h2>
+      <p>A focused chatbot for order questions. It shows the order, notices when something has gone wrong, and uses past resolutions to suggest the best fix, with the reasoning shown.</p>
+    </div>
+
+    <!-- ---- Topic 2.1: lifecycle ---- -->
+    <article class="topic" id="lifecycle">
+      <div class="text">
+        <h3>1. The full sequence</h3>
+        <p><span class="tag defined">Defined</span> The user asks about an order, the chatbot shows details, and if there is a fallout it consults resolution documents to find similar steps and suggests a fix with reasoning.</p>
+        <p>The brief describes the idea; the timeline on the right spells out the order of work. Two data sources are involved: the <strong>order system</strong> (what is happening to this order) and the <strong>resolution documents</strong> (what has worked before). The chatbot reuses the same document search described for Implementation 1. <span class="tag proposed">Proposed</span></p>
+        <p class="concept"><b>Visual concept:</b> a vertical timeline, one stage per node, with a chip on each stage showing which source it touches.</p>
+      </div>
+
+      <figure class="visual">
+        <ol class="timeline">
+          <li><span class="dot" aria-hidden="true">1</span><div><h4>User asks about an order</h4><p>For example "What is the status of order 12345?"</p></div></li>
+          <li><span class="dot" aria-hidden="true">2</span><div><h4>Retrieve the order</h4><p>Fetch status and processing history.</p><div class="chips"><span class="chip">Order system</span></div></div></li>
+          <li><span class="dot" aria-hidden="true">3</span><div><h4>Check for a fallout</h4><p>Has the order failed or got stuck?</p><div class="chips"><span class="chip">Order system</span></div></div></li>
+          <li><span class="dot" aria-hidden="true">4</span><div><h4>Find similar past cases</h4><p>Only if there is a fallout. Search the resolution documents.</p><div class="chips"><span class="chip warn">Resolution documents</span></div></div></li>
+          <li><span class="dot" aria-hidden="true">5</span><div><h4>Choose the best fix and explain why</h4><p>Compare cases and pick the closest fit.</p><div class="chips"><span class="chip warn">Resolution documents</span></div></div></li>
+          <li><span class="dot" aria-hidden="true">6</span><div><h4>Reply with suggestions</h4><p>Details, fix, reasoning and next steps in one message.</p></div></li>
+        </ol>
+        <figcaption>If there is no fallout, stages 4 and 5 are skipped and the reply shows the status and details.</figcaption>
+      </figure>
+    </article>
+
+    <!-- ---- Topic 2.2: fallout ---- -->
+    <article class="topic" id="fallout">
+      <div class="text">
+        <h3>2. What counts as a fallout</h3>
+        <p><span class="tag defined">Defined</span> A fallout is an order that failed or got stuck during processing.</p>
+        <p>To spot one, the chatbot reads the order's processing history. An order that moves through its stages normally is fine. One that stops, errors or sits too long at a stage is a fallout. The brief does not give the stage names or the time limits, so those need to come from the order system's owners.</p>
+        <ul>
+          <li><strong>Failed:</strong> a stage reports an error.</li>
+          <li><strong>Stuck:</strong> a stage has not finished after an agreed time. <span class="tag proposed">Proposed</span></li>
+          <li><strong>What the bot captures:</strong> the stage, the error text and the order type, which become the search clues for the next step.</li>
+        </ul>
+        <p class="concept"><b>Visual concept:</b> a four-stage progress track where an order passes two stages and stops at the third, shown in a different colour.</p>
+      </div>
+
+      <figure class="visual">
+        <p class="mock-label">Order 12345, sample data (stage names are examples)</p>
+        <ol class="track">
+          <li class="done">Received<small>Done</small></li>
+          <li class="done">Validated<small>Done</small></li>
+          <li class="stuck">Processing<small>Error</small></li>
+          <li class="wait">Complete<small>Waiting</small></li>
+        </ol>
+        <div class="chips">
+          <span class="chip bad">Fallout at: Processing</span>
+          <span class="chip">Error text captured</span>
+          <span class="chip">Order type captured</span>
+        </div>
+        <figcaption>Colour is paired with a word on every stage, so the meaning does not depend on colour alone.</figcaption>
+      </figure>
+    </article>
+
+    <!-- ---- Topic 2.3: similar cases ---- -->
+    <article class="topic" id="similar">
+      <div class="text">
+        <h3>3. Finding similar cases</h3>
+        <p><span class="tag defined">Defined</span> The chatbot looks in resolution documents for similar steps to resolve the issue.</p>
+        <p>It uses the clues captured from the fallout as the search question. The same meaning-based search from Implementation 1 returns past cases ranked by closeness. Each past case should record what went wrong and what fixed it, so it can be compared.</p>
+        <ul>
+          <li><strong>Signals compared:</strong> error message, stage, order type and the fix that worked. <span class="tag proposed">Proposed</span></li>
+          <li><strong>Ranking:</strong> the case with the closest match rises to the top and is the main candidate.</li>
+          <li><strong>Runner-ups kept:</strong> the next cases can be offered as alternatives. <span class="tag proposed">Proposed</span></li>
+        </ul>
+        <p class="concept"><b>Visual concept:</b> the same closeness bars used earlier, now on named cases, with chips showing why each one matched.</p>
+      </div>
+
+      <figure class="visual">
+        <p class="mock-label">Candidate past cases (illustrative)</p>
+        <ol class="ranking">
+          <li class="best"><span><strong>Case 1042</strong> Missing field at processing</span><span class="meter"><i style="--s:91%"></i></span><span class="score">0.91</span>
+            <span class="why"><span class="chip good">Same error</span><span class="chip good">Same stage</span><span class="chip good">Same order type</span></span></li>
+          <li class="in"><span><strong>Case 0877</strong> Timeout at processing</span><span class="meter"><i style="--s:68%"></i></span><span class="score">0.68</span>
+            <span class="why"><span class="chip good">Same stage</span><span class="chip bad">Different error</span></span></li>
+          <li class="out"><span><strong>Case 0310</strong> Address check failed at validation</span><span class="meter"><i style="--s:47%"></i></span><span class="score">0.47</span>
+            <span class="why"><span class="chip bad">Different stage</span><span class="chip warn">Related error</span></span></li>
+        </ol>
+        <figcaption>The top case becomes the suggested fix. The others stay available as alternatives.</figcaption>
+      </figure>
+    </article>
+
+    <!-- ---- Topic 2.4: reasoning ---- -->
+    <article class="topic" id="reasoning">
+      <div class="text">
+        <h3>4. Showing the reasoning</h3>
+        <p><span class="tag defined">Defined</span> The chatbot gives its suggestion with reasoning.</p>
+        <p>Reasoning here means a short, checkable explanation: which details of this order match the past case and which differ. A reader can see why the fix was chosen and judge whether it fits. If important details differ, the reply says so instead of hiding it.</p>
+        <ul>
+          <li><strong>Evidence first:</strong> matching details come before the conclusion.</li>
+          <li><strong>Honest gaps:</strong> differences are named. <span class="tag proposed">Proposed</span></li>
+          <li><strong>How "best" is decided:</strong> the scoring rule is still to be agreed (see open questions).</li>
+        </ul>
+        <p class="concept"><b>Visual concept:</b> a side-by-side comparison table of this order against the chosen case, with a Same or Different chip on each row.</p>
+      </div>
+
+      <figure class="visual">
+        <div class="scroll-x">
+          <table class="match">
+            <caption class="sr">Comparison of order 12345 with case 1042</caption>
+            <thead><tr><th scope="col">Signal</th><th scope="col">Order 12345</th><th scope="col">Case 1042</th><th scope="col">Match</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Error</th><td>Required field missing</td><td>Required field missing</td><td><span class="chip good">Same</span></td></tr>
+              <tr><th scope="row">Stage</th><td>Processing</td><td>Processing</td><td><span class="chip good">Same</span></td></tr>
+              <tr><th scope="row">Order type</th><td>New order</td><td>New order</td><td><span class="chip good">Same</span></td></tr>
+              <tr><th scope="row">Customer tier</th><td>Standard</td><td>Premium</td><td><span class="chip warn">Different</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>Conclusion:</strong> the fix from case 1042 is the best fit, because the error, stage and order type all match. Customer tier differs, which is unlikely to affect this fix.</p>
+        <figcaption>All rows are sample data.</figcaption>
+      </figure>
+    </article>
+
+    <!-- ---- Topic 2.5: the reply ---- -->
+    <article class="topic" id="reply">
+      <div class="text">
+        <h3>5. The final reply</h3>
+        <p><span class="tag defined">Defined</span> The chatbot presents the information clearly and gives helpful suggestions.</p>
+        <p>One message carries five things, always in the same order so users learn where to look: the order summary, the problem, the suggested fix, the reasoning, and what to do next.</p>
+        <ul>
+          <li><strong>When no case matches well:</strong> say so, show the order details, and offer to pass it to a person. <span class="tag proposed">Proposed</span></li>
+          <li><strong>Sources:</strong> name the resolution document used, so the fix can be checked.</li>
+        </ul>
+        <p class="concept"><b>Visual concept:</b> an annotated reply with a numbered marker on each of the five parts.</p>
+      </div>
+
+      <figure class="visual">
+        <div class="chat" role="img" aria-label="Mock reply with order summary, fallout, suggested fix, reasoning and next steps">
+          <div class="bubble user">What is the status of order 12345?</div>
+          <div class="bubble bot">
+            <div class="row"><span class="mk">1</span><span><strong>Order 12345:</strong> placed Dec 12, currently at Processing.</span></div>
+            <div class="row"><span class="mk">2</span><span>Fallout: a required field is missing.</span></div>
+            <div class="row"><span class="mk">3</span><span><strong>Suggested fix:</strong> add the missing field and resubmit.</span></div>
+            <div class="row"><span class="mk">4</span><span><strong>Why:</strong> case 1042 had the same error, stage and order type, and this fix resolved it.</span></div>
+            <div class="row"><span class="mk">5</span><span class="suggest"><span>Show similar cases</span><span>How to resubmit</span><span>Check another order</span></span></div>
+          </div>
+        </div>
+        <ol class="reads">
+          <li><span class="mk">1</span><span><strong>Order summary:</strong> confirms the right order was found.</span></li>
+          <li><span class="mk">2</span><span><strong>The problem:</strong> stated plainly, before the fix.</span></li>
+          <li><span class="mk">3</span><span><strong>Suggested fix:</strong> concrete steps the user can act on.</span></li>
+          <li><span class="mk">4</span><span><strong>Reasoning:</strong> the evidence behind the fix.</span></li>
+          <li><span class="mk">5</span><span><strong>Next steps:</strong> suggested follow-up questions.</span></li>
+        </ol>
+        <figcaption>Order number and details are sample data.</figcaption>
+      </figure>
+    </article>
+  </section>
+
+  <!-- ================= GLOSSARY ================= -->
+  <section id="glossary" aria-labelledby="gl-h">
+    <div class="section-head">
+      <p class="band-label">Reference</p>
+      <h2 id="gl-h">Plain-language glossary</h2>
+      <p>Select a term to read its meaning.</p>
+    </div>
+    <div class="glossary">
+      <details><summary>RAG (Retrieval-Augmented Generation)</summary><p>A method where the assistant first finds relevant passages in your documents, then writes its answer from them.</p></details>
+      <details><summary>Chunk</summary><p>A short passage cut from a longer document, small enough to search precisely.</p></details>
+      <details><summary>Embedding and vector</summary><p>A list of numbers that represents the meaning of a piece of text. Texts with similar meaning get similar numbers.</p></details>
+      <details><summary>Vector store</summary><p>A database that holds embeddings with their original text and source, and can quickly find the closest ones to a question.</p></details>
+      <details><summary>Similarity search</summary><p>Comparing the numbers for a question with the stored numbers to find the passages closest in meaning.</p></details>
+      <details><summary>Top-k</summary><p>The number of closest passages passed to the language model. It is a setting that can be tuned by testing.</p></details>
+      <details><summary>Language model (LLM)</summary><p>The AI that writes the reply. It receives the instructions, the retrieved passages and the question each time.</p></details>
+      <details><summary>Grounded answer</summary><p>A reply based on the retrieved passages, with a named source, instead of the model's general knowledge.</p></details>
+      <details><summary>Fallout</summary><p>An order that failed or got stuck during processing.</p></details>
+      <details><summary>Resolution document</summary><p>A record of how a past problem was fixed, used to suggest fixes for similar problems.</p></details>
+    </div>
+  </section>
+
+  <!-- ================= OPEN QUESTIONS ================= -->
+  <section id="open" aria-labelledby="open-h">
+    <div class="section-head">
+      <p class="band-label">Before building</p>
+      <h2 id="open-h">Questions to settle</h2>
+      <p>These details are not in the brief. Each one affects how the steps above are built.</p>
+    </div>
+    <div class="q-grid">
+      <div class="q"><b>Document sources</b><span>Which files, in which formats, and how often they change. See <a href="#prep">preparing the knowledge base</a>.</span></div>
+      <div class="q"><b>Search settings</b><span>Chunk size, overlap, embedding model, vector store and top-k, chosen by testing on real documents.</span></div>
+      <div class="q"><b>Quote and order access</b><span>Which systems the assistant can read, and which records each user may see. See <a href="#verify">quote and order questions</a>.</span></div>
+      <div class="q"><b>Fallout rules</b><span>Stage names and the time after which an order counts as stuck. See <a href="#fallout">what counts as a fallout</a>.</span></div>
+      <div class="q"><b>"Best fix" rule</b><span>How candidates are scored and when the bot hands over to a person. See <a href="#similar">similar cases</a>.</span></div>
+      <div class="q"><b>Screenshots</b><span>Which model reads images, accuracy targets and whether private details are masked. See <a href="#image">screenshots</a>.</span></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>All chat messages, scores, order numbers and case IDs on this page are illustrative sample data.</p>
+  </footer>
+</main>
